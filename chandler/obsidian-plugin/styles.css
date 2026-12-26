@@ -1,0 +1,31 @@
+.chandler-dashboard {
+  padding: 8px;
+}
+
+.chandler-dashboard-title {
+  margin-bottom: 8px;
+}
+
+.chandler-dashboard section,
+.chandler-dashboard > div {
+  margin-bottom: 14px;
+}
+
+.chandler-dashboard-row {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  margin: 6px 0;
+  padding: 8px;
+}
+
+.chandler-dashboard-row a,
+.chandler-dashboard-row small,
+.chandler-dashboard-row label {
+  display: block;
+  margin: 3px 0;
+}
+
+.chandler-dashboard-row select,
+.chandler-dashboard-row button {
+  margin-left: 4px;
+}

@@ -1,0 +1,217 @@
+# Gebruiksaanwijzing — Chandler MVP-plugin
+
+## Doel
+
+Deze plugin toont Chandler/MVP-notities in een dashboard. Alleen Markdown-
+notities met Chandler-frontmatter worden als item meegenomen. De plugin maakt
+geen aparte collecties; de Obsidian-map van een notitie is de context.
+
+## Installatie
+
+1. Kopieer de map `obsidian-plugin` naar de vault als:
+   `.obsidian/plugins/chandler-hello-world/`.
+2. Zorg dat minimaal `manifest.json`, `main.js` en `styles.css` in die map staan.
+3. Open Obsidian: **Settings → Community plugins**.
+4. Zet Community plugins/Restricted Mode zoals nodig en activeer
+   **Chandler MVP**.
+5. Heropen de vault of gebruik **Reload plugins** als Obsidian deze plugin
+   voor het eerst toevoegt.
+
+## Chandler-template gebruiken
+
+1. Kopieer `templates/Chandler Item.md` naar een templates-map in de vault,
+   bijvoorbeeld `Templates/Chandler Item.md`.
+2. Ga in Obsidian naar **Settings → Templates**.
+3. Stel bij **Template folder location** de map `Templates` in.
+4. Maak een nieuwe notitie.
+5. Open de command palette (`Ctrl+P` of `Cmd+P`).
+6. Voer **Templates: Insert template** uit.
+7. Kies **Chandler Item**.
+8. Vervang `{{title}}` door de titel en vul de frontmattervelden in.
+
+Voorbeeld:
+
+```yaml
+---
+chandler: true
+title: Voorbereiden tentamen
+triage: Inbox
+task_status: Open
+scheduled_at: 2026-12-27
+due_at: 2026-12-28
+priority: medium
+tickler_at: 2026-12-27T09:00:00
+starred: false
+---
+
+# Voorbereiden tentamen
+
+## Notes
+
+Lees hoofdstukken 1 tot 3.
+```
+
+Vervang datums bij voorkeur door ISO-achtige waarden zoals `YYYY-MM-DD` of
+`YYYY-MM-DDTHH:mm:ss`.
+
+## Chandler-item herkennen
+
+Een notitie wordt alleen als Chandler-item behandeld als de frontmatter
+`chandler: true` bevat. `chandler_item: true` wordt ook ondersteund.
+
+Een gewone Obsidian-notitie zonder één van deze waarden wordt niet getoond in
+het dashboard.
+
+## Dashboard openen
+
+Open in de command palette:
+
+**Open Chandler MVP dashboard**
+
+Je kunt ook het dashboard-ribbonicoon gebruiken als het beschikbaar is.
+
+Het dashboard opent in het rechterpaneel en toont:
+
+- Inbox;
+- NOW;
+- LATER;
+- DONE;
+- Scheduled;
+- Due;
+- Overdue;
+- verschuldigde ticklers.
+
+Gebruik **Vernieuwen** als een item niet direct opnieuw wordt weergegeven.
+
+## Triage gebruiken
+
+Elke dashboardregel heeft een triagekeuze:
+
+- `Inbox`;
+- `NOW`;
+- `LATER`;
+- `DONE`.
+
+Een verandering wordt als frontmatterwaarde `triage` opgeslagen.
+
+Inbox is in deze MVP de sectie voor ongeclasseerde/new items. Het exacte
+Inbox-contract kan later worden verfijnd.
+
+## Taakstatus gebruiken
+
+Elke regel heeft een taakstatuskeuze:
+
+- `Open`;
+- `In uitvoering`;
+- `Geblokkeerd`;
+- `Voltooid`;
+- `Geannuleerd`.
+
+Een verandering wordt als frontmatterwaarde `task_status` opgeslagen.
+
+Als een taakstatus `Voltooid` is en triage niet `DONE`, toont het dashboard een
+bevestigingsknop **Voltooid — DONE bevestigen**. Na bevestiging wordt
+`triage: DONE` opgeslagen. De plugin koppelt taakstatus en triage dus niet
+stiekem; zij suggereert alleen DONE.
+
+## Planning gebruiken
+
+- `scheduled_at`: wanneer aan de notitie/taak wordt gewerkt.
+- `due_at`: deadline/vereiste gereedheid.
+
+Scheduled- en Due-secties zijn gesorteerd op datum.
+
+Een item telt als overdue als `due_at` in het verleden ligt en de taakstatus niet
+`Voltooid` is.
+
+## Tickler alarms gebruiken
+
+Vul `tickler_at` in met een datum/tijd.
+
+Wanneer de plugin start of eenmaal per minuut controleert of een ticklerdatum
+bereikt is:
+
+- wordt `triage: NOW` opgeslagen;
+- verschijnt het item in NOW en in de sectie verschuldigde ticklers.
+
+De tickler wordt niet automatisch verwijderd. Stel een nieuw ticklerdatum in of
+wijzig de triage handmatig als het alarm niet meer relevant is.
+
+## Context/map gebruiken
+
+De map van een Chandler-notitie wordt als context in het dashboard getoond.
+Er is geen apart plugin-collectiesysteem.
+
+Bijvoorbeeld:
+
+- `Werk/Project.md`;
+- `Studie/Cursus.md`.
+
+Verplaats of hernoem de notitie in Obsidian om de context te wijzigen.
+
+## Bestandsweergave openen
+
+Klik op de titel van een dashboardregel om de bijbehorende Markdown-notitie te
+openen.
+
+## Hello World
+
+Voor een eenvoudige smoke test bestaat nog het command:
+
+**Say hello**
+
+Dit toont een Obsidian-notificatie.
+
+## Verwachte frontmattervelden
+
+| Veld | Betekenis | Voorbeeld |
+|---|---|---|
+| `chandler` | Markeert een Chandler-item | `true` |
+| `title` | Weergavetitel; anders wordt de bestandsnaam gebruikt | `Voorbereiden tentamen` |
+| `triage` | NOW/LATER/DONE-triage of Inbox | `NOW` |
+| `task_status` | Taakstatus | `Open` |
+| `scheduled_at` | Moment waarop gewerkt wordt | `2026-12-27` |
+| `due_at` | Deadline | `2026-12-28` |
+| `priority` | Prioriteit | `medium` |
+| `tickler_at` | Tickler datum/tijd | `2026-12-27T09:00:00` |
+| `starred` | Starred-markering | `false` |
+
+## Bekende beperkingen MVP 1
+
+- Geen Chandler-achtige quick-entry interface.
+- Geen aparte plugincollecties.
+- Geen agenda/calendarsynchronisatie.
+- Geen sync/deling, e-mail, contacten of communicatie.
+- Geen offline scheduler terwijl Obsidian niet draait; ticklers worden verwerkt
+  bij pluginstart en tijdens de actieve Obsidian-sessie.
+- De plugin heeft geen aparte database; frontmatter is de bron.
+- Het dashboard is een eerste MVP-implementatie en heeft nog geen geavanceerde
+  filtering, sortopties of drag-and-drop.
+
+## Problemen oplossen
+
+### Chandler-items verschijnen niet
+
+Controleer:
+
+- `chandler: true` staat in geldige YAML-frontmatter;
+- de notitie heeft een `.md`-extensie;
+- Obsidian heeft de frontmatter geïndexeerd; wacht even of heropen de vault;
+- in het dashboard op **Vernieuwen** klikken.
+
+### Dashboard opent niet
+
+Controleer of:
+
+- de plugin actief is;
+- `main.js`, `manifest.json` en `styles.css` in de pluginmap staan;
+- de plugin na wijzigingen opnieuw is geladen.
+
+### Tickler verandert niet naar NOW
+
+Controleer of:
+
+- `tickler_at` een leesbare datum/tijd is;
+- `chandler: true` staat;
+- Obsidian actief is;
+- pluginstart of de minuutcontrole al heeft plaatsgevonden.

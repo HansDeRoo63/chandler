@@ -1,0 +1,9 @@
+{
+  "id": "chandler-hello-world",
+  "name": "Chandler MVP",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "MVP 1-dashboard voor Chandler-items in Markdown/frontmatter.",
+  "author": "Hans",
+  "isDesktopOnly": false
+}
