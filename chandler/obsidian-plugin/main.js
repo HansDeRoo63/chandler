@@ -1,14 +1,78 @@
+const obsidian = require("obsidian");
+
 const {
   ItemView,
+  Modal,
   Notice,
   Plugin,
   TFolder,
+  normalizePath,
 } = require("obsidian");
 
 const VIEW_TYPE = "chandler-mvp-dashboard";
+const CHANDLER_ICON = "chandler";
 
 const TRIAGE_STATES = ["Inbox", "NOW", "LATER", "DONE"];
 const TASK_STATES = ["Open", "In uitvoering", "Geblokkeerd", "Voltooid", "Geannuleerd"];
+
+function sanitizeFileName(name) {
+  return name
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/[. ]+$/, "");
+}
+
+class NewChandlerItemModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl("h2", { text: "Nieuw Chandler-item" });
+
+    const input = contentEl.createEl("input", {
+      attr: {
+        type: "text",
+        placeholder: "Titel",
+        "aria-label": "Titel",
+      },
+    });
+    input.style.width = "100%";
+
+    const actions = contentEl.createDiv();
+    actions.style.marginTop = "12px";
+
+    const createButton = actions.createEl("button", { text: "Maken" });
+    createButton.addEventListener("click", () => this.create(input.value));
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        this.create(input.value);
+      }
+    });
+
+    input.focus();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  async create(title) {
+    const cleanTitle = sanitizeFileName(title);
+    if (!cleanTitle) {
+      new Notice("Geef een titel op.");
+      return;
+    }
+
+    await this.plugin.createChandlerItem(cleanTitle);
+    this.close();
+  }
+}
 
 function asText(value) {
   if (value === null || value === undefined) return "";
@@ -39,6 +103,10 @@ function parseDate(value) {
 }
 
 function formatDate(value) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(asText(value).trim())) {
+    const date = parseDate(value);
+    if (date) return date.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  }
   const date = parseDate(value);
   if (!date) return "";
   return date.toLocaleString([], {
@@ -48,6 +116,47 @@ function formatDate(value) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function toDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function dateOptions(value) {
+  const start = startOfDay(parseDate(value) || new Date());
+  const options = [];
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + offset);
+    options.push({
+      value: toDateKey(date),
+      label: date.toLocaleDateString([], { weekday: "short", year: "numeric", month: "short", day: "numeric" }),
+    });
+  }
+  return options;
+}
+
+function populateDateSelect(select, value, allowUnset = true) {
+  if (allowUnset) {
+    select.createEl("option", { text: "Niet ingesteld", attr: { value: "" } });
+  }
+  for (const option of dateOptions(value)) {
+    select.createEl("option", { text: option.label, attr: { value: option.value } });
+  }
+
+  const selected = asText(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(selected)) {
+    select.value = selected.slice(0, 10);
+  } else if (!selected) {
+    select.value = "";
+  }
 }
 
 class ChandlerDashboardView extends ItemView {
@@ -124,9 +233,11 @@ class ChandlerDashboardView extends ItemView {
 
     for (const item of items) {
       const row = section.createDiv({ cls: "chandler-dashboard-row" });
-      const link = row.createEl("a", {
+      const titleCell = row.createDiv({ cls: "chandler-dashboard-title-cell" });
+      const link = titleCell.createEl("a", {
         text: item.title,
         href: "#",
+        cls: "chandler-dashboard-ticket-title",
       });
       link.addEventListener("click", (event) => {
         event.preventDefault();
@@ -134,14 +245,11 @@ class ChandlerDashboardView extends ItemView {
       });
 
       const meta = [];
-      if (item.folder) meta.push(`Map: ${item.folder}`);
-      if (item.taskStatus) meta.push(`Taak: ${item.taskStatus}`);
-      if (item.scheduledAt) meta.push(`Scheduled: ${formatDate(item.scheduledAt)}`);
-      if (item.dueAt) meta.push(`Due: ${formatDate(item.dueAt)}`);
       if (item.ticklerAt) meta.push(`Tickler: ${formatDate(item.ticklerAt)}`);
-      if (meta.length) row.createEl("small", { text: meta.join(" • ") });
+      if (meta.length) titleCell.createEl("small", { text: meta.join(" • "), cls: "chandler-dashboard-meta" });
 
-      const triageLabel = row.createEl("label", { text: "Triage " });
+      const controls = row.createDiv({ cls: "chandler-dashboard-controls" });
+      const triageLabel = controls.createEl("label", { text: "Triage", cls: "chandler-dashboard-field" });
       const triage = triageLabel.createEl("select");
       for (const choice of TRIAGE_STATES) {
         triage.createEl("option", { text: choice, attr: { value: choice } });
@@ -152,7 +260,7 @@ class ChandlerDashboardView extends ItemView {
         await this.render();
       });
 
-      const taskLabel = row.createEl("label", { text: "Taak " });
+      const taskLabel = controls.createEl("label", { text: "Taak", cls: "chandler-dashboard-field" });
       const task = taskLabel.createEl("select");
       for (const choice of TASK_STATES) {
         task.createEl("option", { text: choice, attr: { value: choice } });
@@ -163,8 +271,28 @@ class ChandlerDashboardView extends ItemView {
         await this.render();
       });
 
+      const scheduledLabel = controls.createEl("label", { text: "Scheduled", cls: "chandler-dashboard-field chandler-dashboard-date-field" });
+      const scheduledSelect = scheduledLabel.createEl("select");
+      populateDateSelect(scheduledSelect, item.scheduledAt);
+      scheduledSelect.addEventListener("change", async () => {
+        await this.plugin.setFrontmatterValue(item.file, "scheduled_at", scheduledSelect.value || null);
+        await this.render();
+      });
+
+      const dueLabel = controls.createEl("label", { text: "Due", cls: "chandler-dashboard-field chandler-dashboard-date-field" });
+      const dueSelect = dueLabel.createEl("select");
+      populateDateSelect(dueSelect, item.dueAt);
+      dueSelect.addEventListener("change", async () => {
+        await this.plugin.setFrontmatterValue(item.file, "due_at", dueSelect.value || null);
+        await this.render();
+      });
+
       if (item.taskStatus === "Voltooid" && item.triage !== "DONE") {
-        const suggest = row.createEl("button", { text: "Voltooid — DONE bevestigen" });
+        const suggest = controls.createEl("button", {
+          text: "→ DONE",
+          cls: "chandler-dashboard-done",
+          attr: { title: "Voltooid — DONE bevestigen" },
+        });
         suggest.addEventListener("click", async () => {
           if (window.confirm(`Triage-status van "${item.title}" veranderen naar DONE?`)) {
             await this.plugin.setFrontmatterValue(item.file, "triage", "DONE");
@@ -178,16 +306,41 @@ class ChandlerDashboardView extends ItemView {
 
 module.exports = class ChandlerMvpPlugin extends Plugin {
   async onload() {
+    let newItemIcon = "circle-plus";
+    try {
+      if (typeof obsidian.addIcon === "function") {
+        obsidian.addIcon(
+          CHANDLER_ICON,
+          '<path d="M18 92 13 47l19 15 14-39 18 10 21-18 16 25 13 52-20-5-11-34-22 26-24-7-19 20Z" fill="#f36c21"/><path d="M32 62l16 13 17-24 20 25 10-17 12 33-24-3-16 13-24-16Z" fill="#fff"/><path d="m13 47 19 15-9 30Z" fill="#ef5423"/><path d="m46 23 18 10-27 9Z" fill="#ff7a21"/><circle cx="102" cy="30" r="3" fill="#1f1f1f"/>'
+        );
+        newItemIcon = CHANDLER_ICON;
+      }
+    } catch (error) {
+      console.error("Could not register Chandler icon", error);
+    }
+
     this.registerView(VIEW_TYPE, (leaf) => new ChandlerDashboardView(leaf, this));
 
     this.addRibbonIcon("layout-dashboard", "Open Chandler MVP dashboard", () => {
       this.activateDashboard();
     });
+    this.addRibbonIcon(newItemIcon, "Nieuw Chandler-ticket", () => {
+      new NewChandlerItemModal(this.app, this).open();
+    });
+
+    const statusItem = this.addStatusBarItem();
+    statusItem.setText("Chandler MVP loaded");
+    new Notice("Chandler MVP plugin loaded");
 
     this.addCommand({
       id: "open-chandler-mvp-dashboard",
       name: "Open Chandler MVP dashboard",
       callback: () => this.activateDashboard(),
+    });
+    this.addCommand({
+      id: "new-chandler-item",
+      name: "Nieuw Chandler-ticket",
+      callback: () => new NewChandlerItemModal(this.app, this).open(),
     });
 
     this.addCommand({
@@ -200,6 +353,9 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("create", () => this.refreshDashboard()));
     this.registerEvent(this.app.vault.on("delete", () => this.refreshDashboard()));
     this.registerEvent(this.app.vault.on("rename", () => this.refreshDashboard()));
+    this.registerMarkdownPostProcessor((element, context) => {
+      this.renderTicketControls(element, context.sourcePath);
+    });
 
     await this.processTicklers();
     this.ticklerInterval = window.setInterval(() => this.processTicklers(), 60 * 1000);
@@ -229,6 +385,120 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
   async openFile(file) {
     const leaf = this.app.workspace.getLeaf(false);
     await leaf.openFile(file);
+  }
+
+  async renderTicketControls(element, sourcePath) {
+    if (!sourcePath) return;
+    const file = this.app.vault.getAbstractFileByPath(sourcePath);
+    if (!file || !this.isChandlerFile(file)) return;
+
+    const existing = element.querySelector(".chandler-ticket-controls");
+    if (existing) return;
+
+    const frontmatter = this.getFrontmatter(file);
+    const triage = normalizeChoice(frontmatter.triage, TRIAGE_STATES) || "Inbox";
+    const taskStatus = normalizeChoice(frontmatter.task_status, TASK_STATES) || "Open";
+
+    const controls = document.createElement("div");
+    controls.className = "chandler-ticket-controls";
+
+    const triageLabel = document.createElement("strong");
+    triageLabel.textContent = "Triage";
+    controls.appendChild(triageLabel);
+
+    for (const choice of TRIAGE_STATES) {
+      const button = document.createElement("button");
+      button.textContent = choice;
+      button.className = choice === triage ? "chandler-ticket-selected" : "";
+      button.addEventListener("click", async () => {
+        await this.setFrontmatterValue(file, "triage", choice);
+        new Notice(`Triage gewijzigd naar ${choice}`);
+      });
+      controls.appendChild(button);
+    }
+
+    const taskLabel = document.createElement("strong");
+    taskLabel.textContent = "Taakstatus";
+    controls.appendChild(taskLabel);
+
+    const taskSelect = document.createElement("select");
+    taskSelect.setAttribute("aria-label", "Taakstatus");
+    for (const choice of TASK_STATES) {
+      const option = document.createElement("option");
+      option.value = choice;
+      option.textContent = choice;
+      taskSelect.appendChild(option);
+    }
+    taskSelect.value = taskStatus;
+    taskSelect.addEventListener("change", async () => {
+      await this.setFrontmatterValue(file, "task_status", taskSelect.value);
+      if (taskSelect.value === "Voltooid") {
+        new Notice("Voltooid geselecteerd. Bevestig eventueel DONE in het dashboard.");
+      } else {
+        new Notice(`Taakstatus gewijzigd naar ${taskSelect.value}`);
+      }
+    });
+    controls.appendChild(taskSelect);
+
+    element.prepend(controls);
+  }
+
+  isChandlerFile(file) {
+    const frontmatter = this.getFrontmatter(file);
+    return frontmatter.chandler === true || frontmatter.chandler_item === true;
+  }
+
+  async createChandlerItem(title) {
+    const folderPath = normalizePath("Chandler");
+    const folder = this.app.vault.getAbstractFileByPath(folderPath);
+    if (!folder) {
+      await this.app.vault.createFolder(folderPath);
+    }
+
+    let fileName = sanitizeFileName(title);
+    let filePath = normalizePath(`${folderPath}/${fileName}.md`);
+    let suffix = 2;
+    while (await this.app.vault.adapter.exists(filePath)) {
+      filePath = normalizePath(`${folderPath}/${fileName} ${suffix}.md`);
+      suffix += 1;
+    }
+
+    const createdAt = new Date();
+    const createdAtISO = createdAt.toISOString();
+    const localDate = [
+      createdAt.getFullYear(),
+      String(createdAt.getMonth() + 1).padStart(2, "0"),
+      String(createdAt.getDate()).padStart(2, "0"),
+    ].join("-");
+    const localTime = [
+      String(createdAt.getHours()).padStart(2, "0"),
+      String(createdAt.getMinutes()).padStart(2, "0"),
+      String(createdAt.getSeconds()).padStart(2, "0"),
+    ].join(":");
+    const createdAtLocal = `${localDate}T${localTime}`;
+
+    const content = `---
+chandler: true
+title: "${title.replaceAll('"', '\\"')}"
+triage: Inbox
+task_status: Open
+scheduled_at: ${createdAtLocal}
+due_at: ${createdAtLocal}
+priority:
+tickler_at:
+starred: false
+created_at: ${createdAtISO}
+---
+
+# ${title}
+
+## Notes
+
+`;
+
+    const file = await this.app.vault.create(filePath, content);
+    await this.openFile(file);
+    new Notice(`Chandler-ticket aangemaakt: ${filePath}`);
   }
 
   async setFrontmatterValue(file, key, value) {

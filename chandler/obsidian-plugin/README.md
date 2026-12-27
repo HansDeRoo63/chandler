@@ -12,6 +12,7 @@ Een MVP 1-Obsidian-plugin voor Chandler-concepten.
   verschuldigde ticklers;
 - triage- en taakstatus kunnen vanuit dashboardregels worden gewijzigd;
 - Voltooid suggereert DONE en vraagt om bevestiging;
+- Chandler-tickets tonen in Reading view triageknoppen en een taakstatus-dropdown;
 - een verlopen tickler zet de bijbehorende note automatisch naar NOW;
 - Obsidian-mappen vormen de context; de plugin heeft geen aparte collecties.
 
@@ -51,6 +52,8 @@ Ondersteunde taakstatussen: `Open`, `In uitvoering`, `Geblokkeerd`,
 2. Zorg dat `manifest.json` en `main.js` in die map staan.
 3. Open Obsidian en activeer **Chandler Hello World** onder **Settings > Community plugins**.
 4. Open via het dashboard-ribbonicoon of command palette **Open Chandler MVP dashboard**.
+
+Het snelcreatie-ribbonicoon gebruikt een Chandler-achtige fox-custom icon.
 
 Het aparte **Say hello**-command blijft als ontwikkel/smoketest beschikbaar.
 

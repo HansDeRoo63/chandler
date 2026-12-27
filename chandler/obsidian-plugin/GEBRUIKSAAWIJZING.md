@@ -81,7 +81,35 @@ Het dashboard opent in het rechterpaneel en toont:
 - Overdue;
 - verschuldigde ticklers.
 
+Dashboardregels zijn compact: titel en eventueel Ticklermetadata staan links;
+triage en taakstatus
+staan rechts in de bovenste rij en Scheduled/Due daaronder. Metadata wordt
+afgekort en bij smalle panelbreedte gaat de regel controles naar een tweede regel.
+
 Gebruik **Vernieuwen** als een item niet direct opnieuw wordt weergegeven.
+
+## Nieuw Chandler-ticket snel maken
+
+Gebruik het Chandler-ribbonicoon **Nieuw Chandler-ticket** of de command palette:
+
+**Nieuw Chandler-ticket**
+
+Na succesvol laden toont de plugin een statusbalktekst **Chandler MVP loaded**
+en een korte melding. Als alleen een algemene snelknop verschijnt, kon het
+custom Chandler-icoon niet worden geregistreerd; de plugin gebruikt dan een
+built-in fallbackicoon.
+
+1. Voer een titel in.
+2. Klik op **Maken** of druk op Enter.
+3. De plugin maakt het bestand in de map `Chandler/` wanneer deze nog niet
+   bestaat.
+4. De nieuwe notitie wordt direct geopend.
+
+Het bestand krijgt een `Chandler Item`-achtig frontmatterblok met triage
+`Inbox` en taakstatus `Open`. Bij aanmaak worden `scheduled_at` en `due_at`
+beide gezet op datum én tijd van het aanmaakmoment; `tickler_at` blijft leeg.
+Er wordt ook een `created_at`-waarde in ISO UTC opgeslagen. Als een bestand
+met dezelfde naam al bestaat, krijgt de nieuwe variant een nummer.
 
 ## Triage gebruiken
 
@@ -91,6 +119,9 @@ Elke dashboardregel heeft een triagekeuze:
 - `NOW`;
 - `LATER`;
 - `DONE`.
+
+In een Chandler-ticket in **Reading view** staan bovenaan ook triageknoppen.
+Klik op een status om `triage` in de frontmatter te wijzigen.
 
 Een verandering wordt als frontmatterwaarde `triage` opgeslagen.
 
@@ -107,6 +138,9 @@ Elke regel heeft een taakstatuskeuze:
 - `Voltooid`;
 - `Geannuleerd`.
 
+In een Chandler-ticket in **Reading view** staat ook een dropdown voor
+`Taakstatus`. Een keuze wordt opgeslagen als `task_status`.
+
 Een verandering wordt als frontmatterwaarde `task_status` opgeslagen.
 
 Als een taakstatus `Voltooid` is en triage niet `DONE`, toont het dashboard een
@@ -118,6 +152,11 @@ stiekem; zij suggereert alleen DONE.
 
 - `scheduled_at`: wanneer aan de notitie/taak wordt gewerkt.
 - `due_at`: deadline/vereiste gereedheid.
+
+In het dashboard hebben Scheduled en Due elk een dropdown. Het bereik begint
+bij de ingestelde datum; als er nog geen datum is ingesteld, begint het bereik
+bij vandaag. De dropdown loopt door tot zeven dagen na die startdatum.
+Kies **Niet ingesteld** om het veld te verwijderen.
 
 Scheduled- en Due-secties zijn gesorteerd op datum.
 
@@ -206,6 +245,14 @@ Controleer of:
 - de plugin actief is;
 - `main.js`, `manifest.json` en `styles.css` in de pluginmap staan;
 - de plugin na wijzigingen opnieuw is geladen.
+
+### Nieuw Chandler-ticket-knop maakt geen bestand
+
+Controleer of:
+
+- een titel is ingevuld;
+- de vault beschrijfbaar is;
+- er niet al een ongeldige bestandsnaam wordt gebruikt.
 
 ### Tickler verandert niet naar NOW
 
