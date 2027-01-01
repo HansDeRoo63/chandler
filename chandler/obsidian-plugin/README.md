@@ -29,7 +29,7 @@ onder **Settings > Templates > Template folder location**.
 ---
 chandler: true
 title: Voorbereiden studiemateriaal
-triage: Inbox
+triage: NOW
 task_status: Open
 scheduled_at: 2026-12-27
 due_at: 2026-12-28

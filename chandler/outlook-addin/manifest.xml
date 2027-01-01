@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xsi:type="MailApp">
+  <Id>f1c3d8df-8a47-4e4d-a5dc-0fdc8fd5c6e1</Id>
+  <Version>0.1.0.0</Version>
+  <ProviderName>Chandler</ProviderName>
+  <DefaultLocale>nl-NL</DefaultLocale>
+  <DisplayName DefaultValue="Chandler Outlook"/>
+  <Description DefaultValue="Koppel een Outlook-bericht aan een Chandler-ticket."/>
+  <IconUrl DefaultValue="https://localhost:8443/assets/icon-64.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:8443/assets/icon-64.png"/>
+  <SupportUrl DefaultValue="https://localhost:8443/"/>
+
+  <Hosts><Host Name="Mailbox"/></Hosts>
+  <Requirements>
+    <Sets>
+      <Set Name="Mailbox" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemRead">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="https://localhost:8443/taskpane.html"/>
+        <RequestedHeight>560</RequestedHeight>
+      </DesktopSettings>
+    </Form>
+  </FormSettings>
+  <Permissions>ReadItem</Permissions>
+  <Rule xsi:type="RuleCollection" Mode="Or">
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
+  </Rule>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mail/appversionoverrides/1.0"
+    xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Mailbox">
+        <DesktopFormFactor>
+          <FunctionFile resid="CommandsUrl"/>
+          <ExtensionPoint xsi:type="MessageReadCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="Chandler.Group">
+                <Label resid="Chandler.GroupLabel"/>
+                <Control xsi:type="Button" id="Chandler.Open">
+                  <Label resid="Chandler.OpenLabel"/>
+                  <Supertip>
+                    <Title resid="Chandler.OpenLabel"/>
+                    <Description resid="Chandler.OpenDescription"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon16"/>
+                    <bt:Image size="32" resid="Icon32"/>
+                    <bt:Image size="80" resid="Icon64"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="TaskpaneUrl"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon16" DefaultValue="https://localhost:8443/assets/icon-64.png"/>
+        <bt:Image id="Icon32" DefaultValue="https://localhost:8443/assets/icon-64.png"/>
+        <bt:Image id="Icon64" DefaultValue="https://localhost:8443/assets/icon-64.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="CommandsUrl" DefaultValue="https://localhost:8443/commands.html"/>
+        <bt:Url id="TaskpaneUrl" DefaultValue="https://localhost:8443/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Chandler.GroupLabel" DefaultValue="Chandler"/>
+        <bt:String id="Chandler.OpenLabel" DefaultValue="Aan Chandler koppelen"/>
+      </bt:ShortStrings>
+      <bt:DescriptionStrings>
+        <bt:String id="Chandler.OpenDescription" DefaultValue="Koppel dit Outlook-bericht aan een Chandler-ticket."/>
+      </bt:DescriptionStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

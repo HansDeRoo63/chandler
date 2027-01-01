@@ -10,8 +10,6 @@ tickler_at:
 starred: false
 ---
 
-# {{title}}
-
 ## Notes
 
 

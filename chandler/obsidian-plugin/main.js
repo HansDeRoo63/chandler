@@ -86,6 +86,10 @@ function normalizeChoice(value, choices) {
   return choices.find((choice) => choice.toLowerCase() === text) || null;
 }
 
+function isPlanningEligible(item) {
+  return item.triage === "NOW" || item.triage === "LATER";
+}
+
 function parseDate(value) {
   if (!value) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
@@ -188,10 +192,11 @@ class ChandlerDashboardView extends ItemView {
     container.empty();
     container.addClass("chandler-dashboard");
 
-    const title = container.createEl("h2", { text: "Chandler MVP dashboard" });
-    title.addClass("chandler-dashboard-title");
-
-    const refresh = container.createEl("button", { text: "Vernieuwen" });
+    const header = container.createDiv({ cls: "chandler-dashboard-header" });
+    const heading = header.createDiv({ cls: "chandler-dashboard-heading" });
+    heading.createEl("span", { text: "CHANDLER", cls: "chandler-dashboard-brand" });
+    heading.createEl("h2", { text: "MVP Dashboard" });
+    const refresh = header.createEl("button", { text: "Vernieuwen", cls: "chandler-dashboard-refresh" });
     refresh.addEventListener("click", () => this.render());
 
     const items = await this.plugin.getChandlerItems();
@@ -202,32 +207,60 @@ class ChandlerDashboardView extends ItemView {
     const laterItems = items.filter((item) => item.triage === "LATER");
     const doneItems = items.filter((item) => item.triage === "DONE");
     const scheduled = items
-      .filter((item) => parseDate(item.scheduledAt))
+      .filter((item) => isPlanningEligible(item) && parseDate(item.scheduledAt))
       .sort((a, b) => parseDate(a.scheduledAt) - parseDate(b.scheduledAt));
     const due = items
-      .filter((item) => parseDate(item.dueAt))
+      .filter((item) =>
+        isPlanningEligible(item) &&
+        parseDate(item.dueAt)
+      )
       .sort((a, b) => parseDate(a.dueAt) - parseDate(b.dueAt));
-    const overdue = due.filter((item) => parseDate(item.dueAt) < now && item.taskStatus !== "Voltooid");
+    const overdue = due.filter((item) =>
+      isPlanningEligible(item) &&
+      parseDate(item.dueAt) < now &&
+      item.taskStatus !== "Voltooid"
+    );
     const alarms = items
       .filter((item) => parseDate(item.ticklerAt) && parseDate(item.ticklerAt) <= now)
       .sort((a, b) => parseDate(a.ticklerAt) - parseDate(b.ticklerAt));
 
-    this.renderSection(container, "Inbox", inbox);
-    this.renderSection(container, "NOW", nowItems);
-    this.renderSection(container, "LATER", laterItems);
-    this.renderSection(container, "DONE", doneItems);
-    this.renderSection(container, "Scheduled", scheduled);
-    this.renderSection(container, "Due", due);
-    this.renderSection(container, "Overdue", overdue);
-    this.renderSection(container, "Verschuldigde ticklers", alarms);
+    const summary = container.createDiv({ cls: "chandler-dashboard-summary" });
+    [
+      ["Inbox", inbox.length],
+      ["NOW", nowItems.length],
+      ["LATER", laterItems.length],
+      ["Overdue", overdue.length],
+    ].forEach(([label, count]) => {
+      const card = summary.createDiv({ cls: "chandler-dashboard-summary-card" });
+      card.createEl("strong", { text: String(count) });
+      card.createEl("span", { text: label });
+    });
+
+    const topGrid = container.createDiv({ cls: "chandler-dashboard-top-grid" });
+    const inboxWrap = topGrid.createDiv({ cls: "chandler-dashboard-inbox" });
+    this.renderSection(inboxWrap, "Inbox", inbox, "chandler-dashboard-inbox-section");
+    const overdueWrap = topGrid.createDiv({ cls: "chandler-dashboard-overdue" });
+    this.renderSection(overdueWrap, "Overdue", overdue, "chandler-dashboard-overdue-section");
+
+    const triageGrid = container.createDiv({ cls: "chandler-dashboard-triage-grid" });
+    this.renderSection(triageGrid, "NOW", nowItems, "chandler-triage-now");
+    this.renderSection(triageGrid, "LATER", laterItems, "chandler-triage-later");
+    this.renderSection(triageGrid, "DONE", doneItems, "chandler-triage-done");
+
+    const planningTitle = container.createDiv({ cls: "chandler-dashboard-planning-title" });
+    planningTitle.createEl("h3", { text: "Planning & aandacht" });
+    const planningGrid = container.createDiv({ cls: "chandler-dashboard-planning-grid" });
+    this.renderSection(planningGrid, "Scheduled", scheduled, "chandler-planning-section");
+    this.renderSection(planningGrid, "Due", due, "chandler-planning-section");
+    this.renderSection(planningGrid, "Ticklers", alarms, "chandler-planning-section");
   }
 
-  renderSection(container, name, items) {
-    const section = container.createDiv();
+  renderSection(container, name, items, className = "") {
+    const section = container.createDiv({ cls: `chandler-dashboard-section ${className}` });
     section.createEl("h3", { text: `${name} (${items.length})` });
 
     if (items.length === 0) {
-      section.createEl("p", { text: "Geen items." });
+      section.createEl("p", { text: "Geen items.", cls: "chandler-dashboard-empty" });
       return;
     }
 
@@ -356,6 +389,14 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
     this.registerMarkdownPostProcessor((element, context) => {
       this.renderTicketControls(element, context.sourcePath);
     });
+    this.ticketControlObserver = new MutationObserver(() => {
+      this.enforceSingleTicketControls();
+    });
+    this.ticketControlObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+    this.enforceSingleTicketControls();
 
     await this.processTicklers();
     this.ticklerInterval = window.setInterval(() => this.processTicklers(), 60 * 1000);
@@ -363,17 +404,88 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
 
   onunload() {
     if (this.ticklerInterval) window.clearInterval(this.ticklerInterval);
+    if (this.ticketControlObserver) this.ticketControlObserver.disconnect();
+  }
+
+  enforceSingleTicketControls() {
+    for (const preview of document.querySelectorAll(".markdown-preview-view")) {
+      const controls = preview.querySelectorAll(".chandler-ticket-controls");
+      for (const duplicate of Array.from(controls).slice(1)) {
+        duplicate.remove();
+      }
+    }
+
+    const orphanControls = Array.from(document.querySelectorAll(".chandler-ticket-controls"));
+    const previewControls = orphanControls.filter((controls) =>
+      controls.closest(".markdown-preview-view")
+    );
+    const controlsOutsidePreview = orphanControls.filter(
+      (controls) => !controls.closest(".markdown-preview-view")
+    );
+    for (const duplicate of controlsOutsidePreview) {
+      duplicate.remove();
+    }
   }
 
   async activateDashboard() {
     const { workspace } = this.app;
-    let leaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
-    if (!leaf) {
-      leaf = workspace.getRightLeaf(false);
-      if (!leaf) return;
-      await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    const popoutLeaves = workspace.getLeavesOfType(VIEW_TYPE).filter((leaf) => {
+      return leaf.getRoot?.()?.containerEl?.ownerDocument?.defaultView !== window;
+    });
+    if (popoutLeaves.length > 0) {
+      await workspace.revealLeaf(popoutLeaves[0]);
+      return;
     }
+
+    if (typeof workspace.openPopoutLeaf === "function") {
+      try {
+        const popoutLeaf = await workspace.openPopoutLeaf();
+        await popoutLeaf.setViewState({ type: VIEW_TYPE, active: true });
+        await workspace.revealLeaf(popoutLeaf);
+        this.matchObsidianWindowSize(popoutLeaf);
+        return;
+      } catch (error) {
+        console.error("Could not open Chandler dashboard in a popout window", error);
+      }
+    }
+
+    const existingLeaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
+    if (existingLeaf) {
+      await workspace.revealLeaf(existingLeaf);
+      return;
+    }
+
+    const leaf = workspace.getRightLeaf(false);
+    if (!leaf) return;
+    await leaf.setViewState({ type: VIEW_TYPE, active: true });
     await workspace.revealLeaf(leaf);
+  }
+
+  matchObsidianWindowSize(popoutLeaf) {
+    const popoutWindow = popoutLeaf.containerEl?.ownerDocument?.defaultView;
+    if (!popoutWindow) return;
+
+    try {
+      popoutWindow.addEventListener("load", () => {
+        try {
+          popoutWindow.moveTo(window.screenX, window.screenY);
+          popoutWindow.resizeTo(window.outerWidth, window.outerHeight);
+        } catch (error) {
+          console.warn("Could not size Chandler popout window", error);
+        }
+      }, { once: true });
+
+      popoutWindow.requestAnimationFrame(() => {
+        try {
+          popoutWindow.moveTo(window.screenX, window.screenY);
+          popoutWindow.resizeTo(window.outerWidth, window.outerHeight);
+        } catch (error) {
+          console.warn("Could not size Chandler popout window", error);
+        }
+      });
+    } catch (error) {
+      console.warn("Could not size Chandler popout window", error);
+    }
   }
 
   refreshDashboard() {
@@ -392,15 +504,13 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
     const file = this.app.vault.getAbstractFileByPath(sourcePath);
     if (!file || !this.isChandlerFile(file)) return;
 
-    const existing = element.querySelector(".chandler-ticket-controls");
-    if (existing) return;
-
     const frontmatter = this.getFrontmatter(file);
     const triage = normalizeChoice(frontmatter.triage, TRIAGE_STATES) || "Inbox";
     const taskStatus = normalizeChoice(frontmatter.task_status, TASK_STATES) || "Open";
 
     const controls = document.createElement("div");
     controls.className = "chandler-ticket-controls";
+    controls.dataset.sourcePath = sourcePath;
 
     const triageLabel = document.createElement("strong");
     triageLabel.textContent = "Triage";
@@ -440,7 +550,24 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
     });
     controls.appendChild(taskSelect);
 
-    element.prepend(controls);
+    const preview = element.closest(".markdown-preview-view");
+    if (preview) {
+      const section = preview.querySelector(".markdown-preview-sizer") || preview;
+      const existingControls = Array.from(preview.querySelectorAll(".chandler-ticket-controls"));
+      if (existingControls.length > 0) {
+        for (const duplicate of existingControls.slice(1)) duplicate.remove();
+        return;
+      }
+      section.prepend(controls);
+      return;
+    }
+
+    const existing = element.querySelector(".chandler-ticket-controls");
+    if (existing) {
+      existing.replaceWith(controls);
+    } else {
+      element.prepend(controls);
+    }
   }
 
   isChandlerFile(file) {
@@ -465,32 +592,19 @@ module.exports = class ChandlerMvpPlugin extends Plugin {
 
     const createdAt = new Date();
     const createdAtISO = createdAt.toISOString();
-    const localDate = [
-      createdAt.getFullYear(),
-      String(createdAt.getMonth() + 1).padStart(2, "0"),
-      String(createdAt.getDate()).padStart(2, "0"),
-    ].join("-");
-    const localTime = [
-      String(createdAt.getHours()).padStart(2, "0"),
-      String(createdAt.getMinutes()).padStart(2, "0"),
-      String(createdAt.getSeconds()).padStart(2, "0"),
-    ].join(":");
-    const createdAtLocal = `${localDate}T${localTime}`;
 
     const content = `---
 chandler: true
 title: "${title.replaceAll('"', '\\"')}"
 triage: Inbox
 task_status: Open
-scheduled_at: ${createdAtLocal}
-due_at: ${createdAtLocal}
+scheduled_at:
+due_at:
 priority:
 tickler_at:
 starred: false
 created_at: ${createdAtISO}
 ---
-
-# ${title}
 
 ## Notes
 

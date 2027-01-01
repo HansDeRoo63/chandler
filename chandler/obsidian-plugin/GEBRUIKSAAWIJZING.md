@@ -70,6 +70,11 @@ Open in de command palette:
 
 Je kunt ook het dashboard-ribbonicoon gebruiken als het beschikbaar is.
 
+Het dashboard opent standaard in een nieuw pop-out Obsidian-venster. De plugin
+probeert dit venster op dezelfde positie en grootte als het huidige Obsidian-
+venster te zetten. OS-vensterbeperkingen kunnen voorkomen dat Electron een
+venster exact verplaatst of vergroot.
+
 Het dashboard opent in het rechterpaneel en toont:
 
 - Inbox;
@@ -80,6 +85,10 @@ Het dashboard opent in het rechterpaneel en toont:
 - Due;
 - Overdue;
 - verschuldigde ticklers.
+
+Het dashboard heeft nu een Chandler-achtig overzicht met een compacte
+samenvattingsbalk, Inbox en Overdue naast elkaar, NOW/LATER/DONE-triagevelden
+naast elkaar en een onderste planning-/aandachtsgebied.
 
 Dashboardregels zijn compact: titel en eventueel Ticklermetadata staan links;
 triage en taakstatus
@@ -106,8 +115,8 @@ built-in fallbackicoon.
 4. De nieuwe notitie wordt direct geopend.
 
 Het bestand krijgt een `Chandler Item`-achtig frontmatterblok met triage
-`Inbox` en taakstatus `Open`. Bij aanmaak worden `scheduled_at` en `due_at`
-beide gezet op datum én tijd van het aanmaakmoment; `tickler_at` blijft leeg.
+`Inbox` en taakstatus `Open`. Bij aanmaak blijven `scheduled_at` en `due_at`
+leeg; `tickler_at` blijft leeg.
 Er wordt ook een `created_at`-waarde in ISO UTC opgeslagen. Als een bestand
 met dezelfde naam al bestaat, krijgt de nieuwe variant een nummer.
 
@@ -121,12 +130,17 @@ Elke dashboardregel heeft een triagekeuze:
 - `DONE`.
 
 In een Chandler-ticket in **Reading view** staan bovenaan ook triageknoppen.
-Klik op een status om `triage` in de frontmatter te wijzigen.
+Klik op een status om `triage` in de frontmatter te wijzigen. Deze controles
+worden maximaal één keer per ticketweergave getoond, ook wanneer Obsidian de
+Read-mode-preview opnieuw rendert.
 
 Een verandering wordt als frontmatterwaarde `triage` opgeslagen.
 
 Inbox is in deze MVP de sectie voor ongeclasseerde/new items. Het exacte
 Inbox-contract kan later worden verfijnd.
+Inbox-items kunnen niet als Scheduled/Due/Overdue verschijnen en de datumvelden
+voor Scheduled en Due zijn in het dashboard uitgeschakeld totdat het item via
+NOW of LATER is gepland.
 
 ## Taakstatus gebruiken
 
@@ -157,11 +171,17 @@ In het dashboard hebben Scheduled en Due elk een dropdown. Het bereik begint
 bij de ingestelde datum; als er nog geen datum is ingesteld, begint het bereik
 bij vandaag. De dropdown loopt door tot zeven dagen na die startdatum.
 Kies **Niet ingesteld** om het veld te verwijderen.
+De dropdowns zijn voor alle ticketstatussen beschikbaar. Een datum wordt pas
+zichtbaar in Scheduled, Due of Overdue wanneer het ticket de triage `NOW` of
+`LATER` heeft.
 
 Scheduled- en Due-secties zijn gesorteerd op datum.
 
 Een item telt als overdue als `due_at` in het verleden ligt en de taakstatus niet
-`Voltooid` is.
+`Voltooid` is. Een item met triage `Inbox` telt nooit als overdue, ook niet als
+een oude `due_at`-waarde in het frontmatter aanwezig is.
+Een item met triage `DONE` telt ook nooit als overdue.
+Alleen items met triage `NOW` of `LATER` kunnen Scheduled/Due/Overdue verschijnen.
 
 ## Tickler alarms gebruiken
 

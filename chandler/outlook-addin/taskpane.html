@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Chandler Outlook</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css"/>
+</head>
+<body>
+  <main>
+    <h1>Chandler koppeling</h1>
+    <p id="mail-summary">Outlook-bericht wordt gelezen...</p>
+
+    <label for="ticket">Bestaand Chandler-ticket</label>
+    <select id="ticket">
+      <option value="">Nieuwe ticket maken</option>
+    </select>
+
+    <label for="new-title">Titel voor nieuwe ticket</label>
+    <input id="new-title" type="text" placeholder="Onderwerp"/>
+
+    <label for="summary">Lokale samenvatting</label>
+    <textarea id="summary" rows="5" placeholder="Optionele samenvatting"></textarea>
+
+    <button id="link-button" type="button">Koppelen aan Chandler</button>
+    <pre id="status" role="status"></pre>
+  </main>
+  <script src="taskpane.js"></script>
+</body>
+</html>
