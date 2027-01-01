@@ -18,6 +18,9 @@ vault.
 
 ## Start
 
+Voor een handmatige Windows-installatie staat de stap-voor-stap procedure in
+[INSTALLATIE-WINDOWS.md](INSTALLATIE-WINDOWS.md).
+
 1. Install Python 3 and OpenSSL.
 2. Start:
 
